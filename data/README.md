@@ -73,3 +73,63 @@ Each fixture contains ten example records (plus a header for CSV files):
 | `project_list.json` | repositories selected for activity collection |
 | `monthly/delta_2023_11.json` | monthly repository-event features |
 | `rust_advisories_stream.jsonl` | Rust security advisories |
+
+## Maintenance feature vectors
+
+The maintenance analysis represents each GitHub repository in each one-month time
+slice as a 16-dimensional feature vector derived from public GH Archive events.
+The features capture maintenance activity, participation, recency, and processing
+efficiency. Counts are restricted to events observed for the target repository during
+the corresponding calendar month. No distinction is made between maintainers,
+contributors, or other actor roles.
+
+The fields are defined as follows:
+
+| Field                            | Definition                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `push_events`                    | Number of `PushEvent` records observed during the month. A push event is counted once regardless of the number of commits included in that push; individual commit counts are not used in the maintenance vector.                                                                                                                                                |
+| `issues_opened`                  | Number of `IssuesEvent` records with `action="opened"`. Pull requests are not included in this count.                                                                                                                                                                                                                                                            |
+| `issues_closed`                  | Number of `IssuesEvent` records with `action="closed"`. Reopened issues are not counted as closed again until another close event is observed.                                                                                                                                                                                                                   |
+| `prs_opened`                     | Number of `PullRequestEvent` records with `action="opened"`.                                                                                                                                                                                                                                                                                                     |
+| `prs_closed`                     | Number of `PullRequestEvent` records with `action="closed"`, including both merged and unmerged pull requests.                                                                                                                                                                                                                                                   |
+| `prs_merged`                     | Number of closed pull requests whose event payload indicates that the pull request was merged. This is therefore a subset of `prs_closed`.                                                                                                                                                                                                                       |
+| `issue_comments`                 | Number of created `IssueCommentEvent` records associated with ordinary issues. Comments attached to pull-request conversations are excluded so that they are not mixed with issue discussion activity.                                                                                                                                                           |
+| `pr_review_comments`             | Number of created `PullRequestReviewCommentEvent` records. These correspond to comments made on pull-request review diffs; ordinary pull-request conversation comments are not included.                                                                                                                                                                         |
+| `releases_published`             | Number of `ReleaseEvent` records with `action="published"` during the month. Other release actions are discarded.                                                                                                                                                                                                                                                |
+| `watchers_added`                 | Number of `WatchEvent` records with `action="started"`, representing newly added repository watchers/stars during the month.                                                                                                                                                                                                                                     |
+| `active_contributors`            | Number of unique GitHub actors participating in repository activity during the month. Actors are counted without distinguishing maintainer, member, collaborator, or external-contributor roles. `WatchEvent` actors are excluded so that users who only star a repository are not treated as active contributors.                                               |
+| `days_since_most_recent_release` | Number of days from the most recent observed published release to the end of the current month. Release history from preceding months is carried forward. The value is missing when no earlier release has been observed.                                                                                                                                        |
+| `issue_resolution_rate`          | Ratio of issues closed during the month to issues opened during the same month: `issues_closed / issues_opened`. This measures the monthly balance between issue inflow and closure rather than cohort-based resolution; consequently, it can exceed 1 when previously accumulated issues are closed. The value is missing when no issue is opened in the month. |
+| `issue_resolution_days_mean`     | Mean number of days between `issue_created_at` and `issue_closed_at` for issues closed during the month. Issues that remain open are not included. The value is missing when no closed issue has a valid creation and closure timestamp.                                                                                                                         |
+| `pr_time_to_merge_days_mean`     | Mean number of days between pull-request creation and merge for pull requests merged during the month. Closed but unmerged pull requests are excluded. The value is missing when no merged pull request with valid timestamps is observed.                                                                                                                       |
+| `release_interval_days_mean`     | Mean number of days between consecutive published releases for intervals whose later release occurs during the month. The immediately preceding release may occur in an earlier month, allowing release intervals to span monthly boundaries. The value is missing when no complete release interval can be observed.                                            |
+
+Thus, the monthly maintenance vector is
+
+```text
+[
+  push_events,
+  issues_opened,
+  issues_closed,
+  prs_opened,
+  prs_closed,
+  prs_merged,
+  issue_comments,
+  pr_review_comments,
+  releases_published,
+  watchers_added,
+  active_contributors,
+  days_since_most_recent_release,
+  issue_resolution_rate,
+  issue_resolution_days_mean,
+  pr_time_to_merge_days_mean,
+  release_interval_days_mean
+]
+```
+
+Fields available in the intermediate GH Archive Parquet representation but not used
+in this vector—such as individual push commit counts, issue reopen counts, pull-request
+review states, actor-role classifications, branch/tag creation and deletion events,
+fork events, text lengths, and raw event/action frequency maps—are retained only for
+possible auxiliary analyses and are excluded from the maintenance model input.
+
