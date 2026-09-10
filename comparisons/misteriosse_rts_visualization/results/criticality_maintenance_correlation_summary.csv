@@ -1,0 +1,2 @@
+comparison,n,spearman_rho,spearman_p,pearson_r,pearson_p,kendall_tau_b,kendall_p,top_decile_overlap,top_decile_size,top_decile_overlap_percent
+criticality + maintenance vs adapted RTS,26343,0.1900369222405265,1.052621727767878e-212,-0.046284187275410255,5.654726482719839e-14,0.13301706361910756,5.0449318848691765e-230,280,2635,10.62618595825427

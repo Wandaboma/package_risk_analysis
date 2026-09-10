@@ -1,0 +1,3 @@
+method,positive_class,precision,recall,f1,balanced_accuracy,tp,tn,fp,fn,n_test
+Scholtes-inspired 295-day rule,inactive (no future maintainer response),0.9454437342054408,0.6391317455532107,0.7626813766638686,0.7492593593666437,6360,2243,367,3591,12561
+Mamba (saved reviewer experiment),inactive (no future maintainer response),0.8992540836559343,0.9570897397246508,0.9272709570635770,0.7741387395941262,9524,1543,1067,427,12561
