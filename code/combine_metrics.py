@@ -39,13 +39,13 @@ from scipy.stats import rankdata
 base_dir = os.path.dirname(os.path.abspath(__file__))
 result_dir = os.path.join(base_dir, "..", "result")
 
-IMPORTANCE_CSV = os.path.join(result_dir, "criticality.csv")
-REPLACEMENT_CSV = os.path.join(result_dir, "replaceability.csv")
-ACTIVITY_CSV = os.path.join(result_dir, "maintenance.csv")
+IMPORTANCE_CSV = os.path.join(result_dir, "all_crates_importance_processed.csv")
+REPLACEMENT_CSV = os.path.join(result_dir, "crate_replacement_metric.csv")
+ACTIVITY_CSV = os.path.join(result_dir, "activity_prediction.csv")
 OUTPUT_CSV = os.path.join(result_dir, "crate_combined_criticality.csv")
 
 
-IMPORTANCE_COL = "importance"
+IMPORTANCE_COL = "importance_with_download_portion"
 REPLACEMENT_COL = "replacement_metric"
 ACTIVITY_COL = "activity_probability"
 
@@ -67,21 +67,6 @@ def parse_args():
         ),
     )
 
-    parser.add_argument(
-        "--importance",
-        default=IMPORTANCE_CSV,
-        help=f"Importance metric CSV. Default: {IMPORTANCE_CSV}",
-    )
-    parser.add_argument(
-        "--replacement",
-        default=REPLACEMENT_CSV,
-        help=f"Replacement metric CSV. Default: {REPLACEMENT_CSV}",
-    )
-    parser.add_argument(
-        "--activity",
-        default=ACTIVITY_CSV,
-        help=f"Maintenance metric CSV. Default: {ACTIVITY_CSV}",
-    )
     parser.add_argument(
         "--output",
         default=OUTPUT_CSV,
@@ -109,14 +94,10 @@ def normalize_to_0_1(values: np.ndarray) -> np.ndarray:
     return (values - min_value) / denominator
 
 
-def load_and_merge(
-    importance_path: str,
-    replacement_path: str,
-    activity_path: str,
-) -> pd.DataFrame:
-    imp = pd.read_csv(importance_path)
-    rep = pd.read_csv(replacement_path)
-    act = pd.read_csv(activity_path)
+def load_and_merge() -> pd.DataFrame:
+    imp = pd.read_csv(IMPORTANCE_CSV)
+    rep = pd.read_csv(REPLACEMENT_CSV)
+    act = pd.read_csv(ACTIVITY_CSV)
 
     required_imp_cols = {"crate_name", IMPORTANCE_COL}
     required_rep_cols = {"crate_name", REPLACEMENT_COL}
@@ -308,7 +289,7 @@ def main():
     args = parse_args()
 
     print("Loading metrics ...")
-    df = load_and_merge(args.importance, args.replacement, args.activity)
+    df = load_and_merge()
 
     print("Computing metric ranks ...")
     df = compute_metric_ranks(df)

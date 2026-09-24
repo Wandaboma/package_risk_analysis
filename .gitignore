@@ -39,6 +39,7 @@ Thumbs.db
 
 # Credentials must remain outside version control
 *github-token*
+*github_token*
 *.token
 
 # Model training artifacts

@@ -35,7 +35,7 @@ Dependencies
 Examples
 --------
 Run both stages:
-  python code/helper/gharchive_info_collect.py all ^
+  python gharchive_parquet_pipeline.py all ^
     --input-root "D:\\gharchive" ^
     --repo-list "D:\\project\\data\\project_list.json" ^
     --parquet-root "D:\\project\\data\\gha_parquet" ^
@@ -43,10 +43,10 @@ Run both stages:
     --start-month 2024-01 --end-month 2025-12 --workers 6
 
 Only filter raw GH Archive to Parquet:
-  python code/helper/gharchive_info_collect.py extract ...
+  python gharchive_parquet_pipeline.py extract ...
 
 Rebuild monthly JSON after changing feature logic:
-  python code/helper/gharchive_info_collect.py aggregate ^
+  python gharchive_parquet_pipeline.py aggregate ^
     --repo-list project_list.json ^
     --parquet-root gha_parquet ^
     --monthly-dir monthly ^

@@ -88,12 +88,12 @@ def load_crates(path: str) -> pd.DataFrame:
     df["id"] = df["id"].astype(int)
     df["name"] = df["name"].astype(str)
     df["repository"] = df["repository"].fillna("").astype(str)
-    
+
     df["updated_at"] = pd.to_datetime(df["updated_at"], errors="coerce", utc=True)
     df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce", utc=True)
-    
+
     df = df[df["repository"].str.contains("github.com", case=False, na=False)].copy()
-    
+
     print(f"Loaded {len(df)} open-sourced crates")
     return df
 
@@ -102,7 +102,7 @@ def normalize_repo_url(repo_url: str) -> str:
     """Normalize GitHub repository URL."""
     if not repo_url or not isinstance(repo_url, str):
         return ""
-    
+
     repo_url = repo_url.lower().strip()
     if "github.com/" in repo_url:
         parts = repo_url.split("github.com/")[-1]
@@ -114,40 +114,40 @@ def normalize_repo_url(repo_url: str) -> str:
 
 def load_monthly_activity(monthly_dir: str, n_months: int = None):
     """Load monthly activity data and organize by repository and time.
-    
+
     Args:
         monthly_dir: Path to directory containing monthly delta JSON files.
         n_months: Number of most recent months to load. If None, load all.
     """
     print(f"Loading monthly activity from {monthly_dir}...")
-    
-    all_files = sorted([f for f in os.listdir(monthly_dir) 
+
+    all_files = sorted([f for f in os.listdir(monthly_dir)
                         if f.startswith("delta_") and f.endswith(".json")])
-    
+
     if n_months is not None:
         files = all_files[-n_months:]
         print(f"Using last {n_months} months (out of {len(all_files)} available)")
     else:
         files = all_files
-    
+
     print(f"Processing {len(files)} monthly files...")
-    
+
     # repo -> {month: activity_dict}
     repo_timeseries = defaultdict(dict)
     all_months = []
-    
+
     for file in files:
         month = file.replace("delta_", "").replace(".json", "")
         all_months.append(month)
         file_path = os.path.join(monthly_dir, file)
-        
+
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
-        
+
         for repo, activity in data.items():
             if repo.startswith("github:"):
                 repo_timeseries[repo][month] = activity
-    
+
     print(f"Loaded activity for {len(repo_timeseries)} repositories across {len(all_months)} months")
     return repo_timeseries, sorted(all_months)
 
@@ -158,7 +158,7 @@ def load_monthly_activity(monthly_dir: str, n_months: int = None):
 def create_sequence_matrix(repo_timeseries, all_months, metrics_list):
     """
     Create sequence matrices for deep learning models.
-    
+
     Returns:
         sequences: numpy array of shape (n_repos, seq_length, n_metrics)
         repo_names: list of repo identifiers
@@ -166,7 +166,7 @@ def create_sequence_matrix(repo_timeseries, all_months, metrics_list):
     """
     sequences = []
     repo_names = []
-    
+
     for repo, monthly_data in repo_timeseries.items():
         # Create time series for this repo
         time_series = []
@@ -220,23 +220,23 @@ def create_sequence_matrix(repo_timeseries, all_months, metrics_list):
 def create_lag_features(df, value_col, lags=[1, 2, 3, 6, 12]):
     """Create lag features for a time series column."""
     lag_df = df.copy()
-    
+
     for lag in lags:
         lag_df[f'{value_col}_lag{lag}'] = df[value_col].shift(lag)
-    
+
     return lag_df
 
 
 def create_rolling_features(df, value_col, windows=[3, 6, 12]):
     """Create rolling window features."""
     roll_df = df.copy()
-    
+
     for window in windows:
         roll_df[f'{value_col}_rolling_mean{window}'] = df[value_col].rolling(window).mean()
         roll_df[f'{value_col}_rolling_std{window}'] = df[value_col].rolling(window).std()
         roll_df[f'{value_col}_rolling_max{window}'] = df[value_col].rolling(window).max()
         roll_df[f'{value_col}_rolling_min{window}'] = df[value_col].rolling(window).min()
-    
+
     return roll_df
 
 
@@ -244,9 +244,9 @@ def extract_advanced_features(repo_timeseries, all_months, repo):
     """Extract advanced time series features including lags and rolling windows."""
     if repo not in repo_timeseries:
         return None
-    
+
     monthly_data = repo_timeseries[repo]
-    
+
     # Create DataFrame of time series
     rows = []
     for month in all_months:
@@ -263,24 +263,24 @@ def extract_advanced_features(repo_timeseries, all_months, repo):
                 'releases': activity.get('releases_published', 0) or 0,
             }
             rows.append(row)
-    
+
     if len(rows) < SEQUENCE_LENGTH:
         return None
-    
+
     ts_df = pd.DataFrame(rows)
-    
+
     # Add lag features
     for col in ['push_events', 'issues_opened', 'prs_merged', 'active_contributors']:
         ts_df = create_lag_features(ts_df, col, lags=[1, 2, 3, 6])
         ts_df = create_rolling_features(ts_df, col, windows=[3, 6])
-    
+
     # Get most recent row features
     latest = ts_df.iloc[-1]
-    
+
     # Drop NaN and return as dict
     features = latest.drop('month').to_dict()
     features = {k: (v if not pd.isna(v) else 0) for k, v in features.items()}
-    
+
     return features
 
 
@@ -729,23 +729,14 @@ def _evaluate(model, dataloader, criterion, device):
     return avg_loss, auc, preds
 
 
-def train_deep_learning_models(
-    X_seq,
-    y,
-    output_dir,
-    model_names=None,
-    epochs=50,
-    batch_size=32,
-):
+def train_deep_learning_models(X_seq, y, output_dir, model_names=None):
     """Train deep learning models using PyTorch.
-    
+
     Args:
         X_seq: Sequence data array (n_samples, seq_len, n_features)
         y: Labels array
         output_dir: Directory to save results
         model_names: List of model names to train. If None, trains all.
-        epochs: Maximum training epochs.
-        batch_size: Training and evaluation batch size.
     """
     if model_names is None:
         model_names = ALL_MODELS
@@ -790,11 +781,12 @@ def train_deep_learning_models(
     test_ds = TensorDataset(torch.tensor(X_test_scaled, dtype=torch.float32),
                             torch.tensor(y_test, dtype=torch.float32))
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(val_ds, batch_size=batch_size)
-    test_loader = DataLoader(test_ds, batch_size=batch_size)
+    train_loader = DataLoader(train_ds, batch_size=32, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=32)
+    test_loader = DataLoader(test_ds, batch_size=32)
 
     results = {}
+    EPOCHS = 50
     PATIENCE = 10
     LR_PATIENCE = 5
 
@@ -818,7 +810,7 @@ def train_deep_learning_models(
         patience_counter = 0
         history = {'loss': [], 'val_loss': [], 'auc': [], 'val_auc': []}
 
-        for epoch in range(epochs):
+        for epoch in range(EPOCHS):
             train_loss = _train_one_epoch(model, train_loader, criterion, optimizer, device)
             val_loss, val_auc, _ = _evaluate(model, val_loader, criterion, device)
             _, train_auc, _ = _evaluate(model, train_loader, criterion, device)
@@ -838,7 +830,7 @@ def train_deep_learning_models(
                 patience_counter += 1
 
             if (epoch + 1) % 10 == 0 or epoch == 0:
-                print(f"  Epoch {epoch+1:3d}/{epochs}  "
+                print(f"  Epoch {epoch+1:3d}/{EPOCHS}  "
                       f"loss={train_loss:.4f}  val_loss={val_loss:.4f}  "
                       f"val_auc={val_auc:.4f}")
 
@@ -993,10 +985,6 @@ def parse_args():
         '--batch-size', type=int, default=32,
         help='Training batch size (default: 32)'
     )
-    parser.add_argument(
-        '--output-dir', default=None,
-        help='Output directory. Default: a timestamped directory below result/'
-    )
     return parser.parse_args()
 
 
@@ -1029,7 +1017,7 @@ def main():
     print(f"  Max epochs      : {args.epochs}")
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_dir = args.output_dir or os.path.join(result_dir, f"advanced_prediction_{timestamp}")
+    output_dir = os.path.join(result_dir, f"advanced_prediction_{timestamp}")
     os.makedirs(output_dir, exist_ok=True)
     print(f"  Output directory: {output_dir}\n")
 
@@ -1104,12 +1092,7 @@ def main():
     print("\n" + "=" * 60)
     print("Training Mamba model on first 20 months …")
     dl_results, X_test, y_test, scaler = train_deep_learning_models(
-        X_train_input,
-        y,
-        output_dir,
-        model_names=['Mamba'],
-        epochs=args.epochs,
-        batch_size=args.batch_size,
+        X_train_input, y, output_dir, model_names=['Mamba']
     )
 
     if 'Mamba' not in dl_results:

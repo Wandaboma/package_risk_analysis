@@ -24,7 +24,7 @@ def normalize_embeddings(embeddings):
 
 
 def evaluate_within_groundtruth_area(embedding_data, deduped_groundtruth):
-
+    # 构建过滤后的向量空间
     relevant_pkgs = set()
     for pair in deduped_groundtruth:
         relevant_pkgs.add(pair["name"])
@@ -89,14 +89,14 @@ def compute_substitutability(all_names, all_embeddings, output_csv_path, thresho
     print(f"Substitutability results saved to: {output_csv_path}")
 
 def compute_avg_top20_similarity(all_names, all_embeddings, output_csv_path, top_k=20):
-
+    # 归一化嵌入向量
     normalized_embeddings = normalize_embeddings(all_embeddings)
     avg_sim_scores = []
 
     for i in tqdm(range(len(normalized_embeddings)), desc="Computing avg top-20 similarity"):
         vec = normalized_embeddings[i].reshape(1, -1)
         sims = np.dot(normalized_embeddings, vec.T).flatten()
-
+        # 排除自身（设为 -1 保证不被选入 top 20）
         sims[i] = -1.0
         top_k_sims = np.partition(sims, -top_k)[-top_k:]
         avg_sim = np.mean(top_k_sims)
@@ -110,10 +110,11 @@ def compute_avg_top20_similarity(all_names, all_embeddings, output_csv_path, top
 def show_substitutability_distribution(csv_path):
     df = pd.read_csv(csv_path)
 
+    # 基本统计信息
     print("\nSubstitutability Distribution Summary:")
     print(df["num_substitutes"].describe())
 
-
+    # 分布直方图
     plt.figure(figsize=(10, 6))
     plt.hist(df["num_substitutes"], bins=50, edgecolor='black')
     plt.title("Distribution of Substitute Counts (cosine > 0.5)")
@@ -155,24 +156,28 @@ def add_substitute_score(csv_path, method="log", output_path=None):
 
 
 def main():
-    path = "db-dump/data/"
+    path = "C:/Users/Admin/Downloads/db-dump/data/"
     embedding_path = path + "package_embeddings-co.json"
     groundtruth_path = path + "groundtruth_clean.json"
     output_csv_path = path + "package_substitutability.csv"
 
+    # 加载数据
     embedding_data = load_embeddings(embedding_path)
     deduped_groundtruth = load_groundtruth(groundtruth_path)
 
+    # 构建向量矩阵
     all_names = list(embedding_data.keys())
     all_embeddings = np.array([embedding_data[name] for name in all_names], dtype=np.float32)
 
+    # 评估推荐指标（仅在 groundtruth 区域）
     evaluate_within_groundtruth_area(embedding_data, deduped_groundtruth)
 
+    # 计算每个包的可替代性数量
     compute_avg_top20_similarity(all_names, all_embeddings, output_csv_path)
 
     # show_substitutability_distribution(output_csv_path)
 
-
+    # # 添加 substitute score（log scale）并保存
     # scored_csv_path = path + "package_substitutability_scored.csv"
     # add_substitute_score(output_csv_path, method="log", output_path=scored_csv_path)
 
